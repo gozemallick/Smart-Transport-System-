@@ -195,19 +195,9 @@ frame, track_id, confidence, x1, y1, x2, y2, distance_m
 
 This is useful for later analysis, plotting, or comparing ambulance movement over time.
 
-## Should the Training Notebook Be Uploaded?
+## Training Artifacts
 
-Yes. Upload `bikeme.ipynb` because it explains how the custom YOLOv8n model was trained. Before uploading, clear very large notebook outputs and avoid including private dataset credentials or unnecessary local paths.
-
-## Recommended GitHub Improvements
-
-- Add `bikeme.ipynb` to show the training process.
-- Add a short dataset section with dataset source, classes, and image count if the dataset can be shared.
-- Upload large model weights such as `best.pt` through GitHub Releases or cloud storage instead of committing them directly.
-- Add more output screenshots or a short demo GIF.
-- Add a license if you want others to reuse the project.
-- Add a project report or architecture diagram for academic submission.
-- Calibrate `known_height` and `focal_length` with real camera measurements for better distance accuracy.
+`bikeme.ipynb` contains the YOLOv8n training workflow used for the custom ambulance detection model. The custom dataset, trained weights, and generated output videos are not included in this repository.
 
 ## Note
 
