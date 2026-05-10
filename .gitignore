@@ -7,8 +7,11 @@ __pycache__/
 
 runs/
 weights/
+Ambulance.v20-final_dataset.yolov8/
+smt/
 *.pt
 *.onnx
+*.engine
 
 *.mp4
 *.avi

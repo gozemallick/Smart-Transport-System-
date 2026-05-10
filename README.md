@@ -13,8 +13,9 @@ The goal of this project is to support smart traffic management by detecting eme
 | File | Description |
 | --- | --- |
 | `bikeme.ipynb` | Training notebook for the custom YOLOv8n ambulance detector. |
-| `game.py` | Main inference pipeline for detection, tracking, distance estimation, CSV logging, and video output. |
+| `smart_transport_inference.py` | Main inference pipeline for detection, tracking, distance estimation, CSV logging, and video output. |
 | `sort.py` | SORT tracker implementation using Kalman Filter and IOU matching. |
+| `data-local.yaml` | Local YOLO dataset config for training after extracting the dataset archive outside git. |
 | `requirements.txt` | Python dependencies required to run the project. |
 | `output_video30.avi` | Sample output video from the project. |
 | `assets/sample_output_frame.jpg` | Sample frame extracted from the output video for README preview. |
@@ -59,9 +60,17 @@ Save output video and optional CSV log
    )
    ```
 
+   If the Roboflow dataset archive is extracted locally, this repository includes `data-local.yaml` so the same model can be trained from the command line:
+
+   ```bash
+   yolo detect train model=yolov8n.pt data=data-local.yaml epochs=120 imgsz=640 batch=16 device=0 project=runs/train name=ambulance_yolov8n
+   ```
+
+   The custom dataset itself is not committed to GitHub. The provided dataset archive contains only a training split, so `data-local.yaml` uses the training images for validation too. Create a separate `valid/images` and `valid/labels` split for more reliable validation metrics.
+
 2. Video input
 
-   `game.py` receives an input video path and reads it frame by frame using OpenCV.
+   `smart_transport_inference.py` receives an input video path and reads it frame by frame using OpenCV.
 
 3. YOLOv8n detection
 
@@ -104,19 +113,32 @@ pip install -r requirements.txt
 Run the detector:
 
 ```bash
-python game.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi
+python smart_transport_inference.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi
 ```
 
 Run with CSV logging:
 
 ```bash
-python game.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi --csv ambulance_tracking.csv
+python smart_transport_inference.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi --csv ambulance_tracking.csv
 ```
 
 Run with live preview:
 
 ```bash
-python game.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi --show
+python smart_transport_inference.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi --show
+```
+
+Run optimized GPU inference:
+
+```bash
+python smart_transport_inference.py --model path/to/best.pt --input path/to/input_video.mp4 --output output_video.avi --device cuda:0 --half --imgsz 640 --benchmark
+```
+
+For the highest NVIDIA GPU FPS, export the trained PyTorch weights to TensorRT and run the exported engine:
+
+```bash
+yolo export model=path/to/best.pt format=engine device=0 half=True imgsz=640
+python smart_transport_inference.py --model path/to/best.engine --input path/to/input_video.mp4 --output output_video.avi --device cuda:0 --half --imgsz 640 --benchmark
 ```
 
 Optional arguments:
@@ -126,8 +148,42 @@ Optional arguments:
 | `--confidence` | Minimum confidence required for ambulance detection. | `0.25` |
 | `--known-height` | Approximate real ambulance height in meters. | `2.5` |
 | `--focal-length` | Camera focal length calibration value. | `700` |
+| `--device` | Inference device: `auto`, `cpu`, `cuda:0`, `cuda:1`, or `0`. | `auto` |
+| `--imgsz` | YOLO inference image size. Smaller values are faster but can reduce accuracy. | `640` |
+| `--half` | Use FP16 inference on CUDA for higher GPU FPS. | Disabled |
+| `--benchmark` | Print average processing FPS after the video finishes. | Disabled |
 | `--csv` | Path to save tracking and distance results. | Disabled |
 | `--show` | Show live preview window while processing. | Disabled |
+
+## GPU Inference Optimization
+
+The project supports GPU inference through Ultralytics YOLO. When `--device auto` is used, the script selects CUDA if PyTorch can see a compatible GPU; otherwise it falls back to CPU.
+
+Before benchmarking, verify that your Python environment is using CUDA-enabled PyTorch:
+
+```bash
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU only')"
+```
+
+To target 60 FPS:
+
+- Use the small model variant, such as YOLOv8n, for real-time detection.
+- Run on CUDA with `--device cuda:0`.
+- Enable FP16 with `--half` on NVIDIA GPUs.
+- Keep `--imgsz` at `640` or reduce to `512` if FPS is more important than small-object accuracy.
+- Run without `--show` while benchmarking, because `cv2.imshow` can reduce FPS.
+- Use TensorRT (`best.engine`) when PyTorch `.pt` inference is still below 60 FPS.
+
+Actual FPS depends on the GPU, input resolution, video codec, output writing speed, and model size. The `--benchmark` flag reports the processing FPS for your run.
+
+Kaggle GPU benchmark with the trained YOLOv8n weights:
+
+```text
+GPU: Tesla T4
+Video: output_video30.avi, 576 frames, 848x480
+End-to-end processing: 61.12 FPS
+Model-only inference: 105.71 FPS
+```
 
 ## CSV Output
 

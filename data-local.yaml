@@ -1,0 +1,12 @@
+path: Ambulance.v20-final_dataset.yolov8
+train: train/images
+val: train/images
+
+nc: 6
+names:
+  - ambulance
+  - auto
+  - bike
+  - bus
+  - car
+  - siren
